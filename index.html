@@ -1,0 +1,665 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>光合作用模擬 · 限制因子實驗室</title>
+<meta name="description" content="調整光照、CO₂、溫度與水分，看限制因子如何決定光合作用速率，含日週期模式與小測驗。">
+<style>
+:root{
+  --bg:#0d1a12; --panel:#152619; --panel2:#1c3322; --ink:#eaf5ec; --muted:#a7c4ae;
+  --line:#2c4a34; --accent:#ffd94d; --green:#4ade80; --blue:#5ec8e6; --warn:#ffb020;
+  --radius:16px;
+}
+*{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;font-family:system-ui,-apple-system,"PingFang TC","Microsoft JhengHei","Noto Sans TC",sans-serif;
+  background:radial-gradient(1100px 520px at 15% -10%,#1e4d2e 0,transparent 60%),var(--bg);color:var(--ink);line-height:1.55}
+.wrap{max-width:1080px;margin:0 auto;padding:16px 14px 40px}
+header{padding:22px 4px 8px}
+.badge{display:inline-block;background:#14331f;color:#9fe8b4;border:1px solid #2c6a3e;
+  padding:2px 10px;border-radius:999px;font-size:.8rem;font-weight:600}
+h1{margin:.35em 0 .15em;font-size:clamp(1.7rem,5vw,2.5rem);letter-spacing:.02em}
+.sub{color:var(--muted);margin:0;max-width:46em}
+.eq{font-family:ui-monospace,Menlo,Consolas,monospace;background:#0f2115;border:1px solid var(--line);
+  border-radius:12px;padding:10px 14px;font-size:.95rem;margin:14px 0 0;text-align:center}
+.stats{display:grid;grid-template-columns:repeat(2,1fr);gap:10px;margin:16px 0}
+@media(min-width:760px){.stats{grid-template-columns:repeat(5,1fr)}}
+.stat{background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);padding:10px 14px}
+.stat .lab{font-size:.78rem;color:var(--muted)}
+.stat .val{font-size:1.4rem;font-weight:700;font-variant-numeric:tabular-nums}
+.stat .unit{font-size:.75rem;color:var(--muted);font-weight:400}
+.grid{display:grid;gap:14px}
+@media(min-width:920px){.grid{grid-template-columns:1.25fr 1fr}}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);padding:16px}
+.card h2{margin:0 0 10px;font-size:1.05rem}
+.card h3{margin:16px 0 6px;font-size:.95rem}
+.scene{position:relative;border-radius:14px;overflow:hidden;border:1px solid var(--line)}
+.scene svg{display:block;width:100%;height:auto}
+.bubble{position:absolute;border-radius:50%;pointer-events:none;
+  background:radial-gradient(circle at 32% 30%,rgba(255,255,255,.95),rgba(160,225,255,.35) 60%,rgba(120,200,255,.15));
+  border:1px solid rgba(190,235,255,.8);animation:rise 2.6s ease-in forwards}
+@keyframes rise{from{transform:translateY(0) scale(.7);opacity:0}
+  15%{opacity:1}to{transform:translateY(-150px) scale(1.15);opacity:0}}
+@media(prefers-reduced-motion:reduce){.bubble{animation:none;opacity:.8}}
+.sceneTag{position:absolute;left:10px;bottom:8px;background:rgba(10,25,15,.72);color:#dff3e2;
+  font-size:.78rem;padding:3px 10px;border-radius:999px}
+.clockTag{position:absolute;right:10px;top:8px;background:rgba(10,25,15,.72);color:#ffe9a3;
+  font-size:.85rem;padding:3px 12px;border-radius:999px;font-variant-numeric:tabular-nums}
+.ctl{margin:13px 0}
+.ctl label{display:flex;justify-content:space-between;font-size:.92rem;margin-bottom:2px}
+.ctl label output{font-weight:700;color:var(--accent);font-variant-numeric:tabular-nums}
+input[type=range]{width:100%;accent-color:var(--green);height:32px;cursor:pointer}
+input[type=range]:disabled{opacity:.4;cursor:not-allowed}
+.hint{font-size:.8rem;color:var(--muted)}
+.btn{border:1px solid var(--line);background:var(--panel2);color:var(--ink);border-radius:12px;
+  padding:10px 14px;font:inherit;cursor:pointer;min-height:44px}
+.btn:hover{border-color:var(--green)}
+.btn[aria-pressed="true"]{background:var(--green);color:#0b2413;font-weight:800;border-color:var(--green)}
+.presets{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+@media(min-width:560px){.presets{grid-template-columns:repeat(3,1fr)}}
+.presets .btn{text-align:left;font-size:.9rem}
+.presets .btn small{display:block;color:var(--muted);font-size:.74rem}
+.presets .btn[aria-pressed="true"] small{color:#24512f}
+.seg{display:inline-flex;flex-wrap:wrap;background:#0f2115;border:1px solid var(--line);border-radius:999px;padding:3px;gap:2px}
+.seg button{border:0;background:transparent;color:var(--muted);padding:6px 13px;border-radius:999px;cursor:pointer;font:inherit;font-size:.88rem;min-height:36px}
+.seg button[aria-pressed="true"]{background:var(--accent);color:#2a2100;font-weight:700}
+.row{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between}
+canvas.chart{width:100%;height:220px;display:block;background:#0f2115;border:1px solid var(--line);border-radius:12px}
+.factor{margin:10px 0}
+.factor .flab{display:flex;justify-content:space-between;font-size:.88rem}
+.factor .bar{height:14px;background:#0f2115;border:1px solid var(--line);border-radius:999px;overflow:hidden}
+.factor .fill{height:100%;border-radius:999px;transition:width .2s}
+.factor.limiting .flab{color:var(--warn);font-weight:700}
+.factor .tag{font-size:.74rem;background:#4a3200;color:#ffd94d;border-radius:999px;padding:1px 8px;margin-left:6px}
+.quizQ{margin:14px 0;padding:12px;background:#0f2115;border:1px solid var(--line);border-radius:12px}
+.quizQ p{margin:0 0 8px;font-weight:600}
+.quizQ .opts{display:grid;gap:6px}
+.quizQ .opts button{text-align:left}
+.quizQ .opts button.correct{background:#14532d;border-color:var(--green)}
+.quizQ .opts button.wrong{background:#5b1d1d;border-color:#f87171}
+.feedback{font-size:.86rem;margin-top:8px;color:var(--muted)}
+.two{display:grid;gap:10px}
+@media(min-width:640px){.two{grid-template-columns:1fr 1fr}}
+.mini{background:#0f2115;border:1px solid var(--line);border-radius:12px;padding:12px}
+.mini b{display:block;margin-bottom:4px}
+.mini span{font-size:.86rem;color:var(--muted)}
+footer{margin-top:22px;color:var(--muted);font-size:.82rem;border-top:1px solid var(--line);padding-top:14px}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+</style>
+</head>
+<body>
+<div class="wrap">
+<header>
+  <span class="badge">簡化經驗模型 · 限制因子（Blackman）概念</span>
+  <h1>🌿 光合作用模擬</h1>
+  <p class="sub">調整光照、CO₂、溫度與水分，看哪一個因子正在「卡住」光合作用。
+  葉片冒出的 O₂ 氣泡速度與算出的速率即時連動——速率越高，氣泡越密。</p>
+  <div class="eq">6 CO₂ + 6 H₂O —(光)→ C₆H₁₂O₆ + 6 O₂</div>
+</header>
+
+<section class="stats" aria-label="即時速率">
+  <div class="stat"><div class="lab">淨光合速率</div><div class="val"><span id="stNet">0</span> <span class="unit">µmol CO₂/m²/s</span></div></div>
+  <div class="stat"><div class="lab">總光合速率</div><div class="val"><span id="stGross">0</span> <span class="unit">µmol/m²/s</span></div></div>
+  <div class="stat"><div class="lab">目前限制因子</div><div class="val" id="stLimit" style="font-size:1.15rem;padding-top:5px">—</div></div>
+  <div class="stat"><div class="lab">O₂ 釋放（約）</div><div class="val"><span id="stO2">0</span> <span class="unit">µmol/m²/s</span></div></div>
+  <div class="stat"><div class="lab">葡萄糖生成</div><div class="val"><span id="stGlu">0</span> <span class="unit">g/m²/時</span></div></div>
+</section>
+
+<div class="grid">
+<div>
+  <section class="card">
+    <h2>葉片與葉綠體（示意）</h2>
+    <div class="scene" id="scene">
+      <svg viewBox="0 0 640 360" role="img" aria-label="葉片剖面示意：陽光、二氧化碳進入，氧氣氣泡冒出">
+        <defs>
+          <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1">
+            <stop id="skyTop" offset="0" stop-color="#7ec8f2"/>
+            <stop id="skyBot" offset="1" stop-color="#dff3e2"/>
+          </linearGradient>
+        </defs>
+        <rect width="640" height="360" fill="url(#sky)"/>
+        <g id="sunG">
+          <circle id="sun" cx="90" cy="70" r="34" fill="#ffd94d"/>
+          <g id="rays" stroke="#ffd94d" stroke-width="5" stroke-linecap="round" opacity="0.8">
+            <path d="M90 14v-8M90 126v10M34 70H22M146 70h12M50 30l-8-8M130 30l8-8M50 110l-8 8M130 110l8 8"/>
+          </g>
+        </g>
+        <path d="M120 330 Q300 120 560 90 Q540 300 300 340 Q180 355 120 330Z" fill="#2e9e4f"/>
+        <path d="M140 322 Q320 200 545 100" stroke="#1d6b34" stroke-width="6" fill="none"/>
+        <g fill="#57c96e" stroke="#1d6b34" stroke-width="2">
+          <ellipse cx="300" cy="225" rx="52" ry="26" transform="rotate(-18 300 225)"/>
+          <ellipse cx="420" cy="175" rx="52" ry="26" transform="rotate(-18 420 175)"/>
+          <ellipse cx="235" cy="285" rx="44" ry="22" transform="rotate(-18 235 285)"/>
+          <ellipse cx="480" cy="245" rx="44" ry="22" transform="rotate(-18 480 245)"/>
+        </g>
+        <g fill="#2e9e4f" opacity="0.85">
+          <ellipse cx="285" cy="225" rx="26" ry="8" transform="rotate(-18 285 225)"/>
+          <ellipse cx="315" cy="225" rx="26" ry="8" transform="rotate(-18 315 225)"/>
+          <ellipse cx="405" cy="175" rx="26" ry="8" transform="rotate(-18 405 175)"/>
+          <ellipse cx="435" cy="175" rx="26" ry="8" transform="rotate(-18 435 175)"/>
+        </g>
+        <text x="300" y="272" font-size="14" fill="#0b3d1c" text-anchor="middle" font-weight="700">葉綠體</text>
+        <g font-size="15" font-weight="700">
+          <text x="470" y="52" fill="#33526b">CO₂ ↓ 進入</text>
+          <text x="150" y="52" fill="#0e6b8a">O₂ ↑ 釋出</text>
+          <text x="520" y="340" fill="#0e6b8a">H₂O 由根部送來</text>
+        </g>
+        <path d="M505 60 v34 m-7-9 l7 9 7-9" stroke="#33526b" stroke-width="4" fill="none"/>
+        <path d="M175 120 V86 m-7 9 l7-9 7 9" stroke="#0e6b8a" stroke-width="4" fill="none"/>
+      </svg>
+      <div class="clockTag" id="clockTag" hidden>🕛 12:00</div>
+      <div class="sceneTag" id="bubbleTag">O₂ 氣泡速率 ∝ 總光合速率</div>
+    </div>
+    <p class="hint">圖為教學示意：葉綠體大小、氣泡數量與真實細胞不成比例；氣泡「相對」疏密才對應速率。</p>
+
+    <h3>速率 vs 單一變因（其餘條件固定）</h3>
+    <div class="row" style="margin-bottom:8px">
+      <div class="seg" id="sweepSeg" role="group" aria-label="選擇圖表變因">
+        <button data-sweep="light" aria-pressed="true">光照</button>
+        <button data-sweep="co2" aria-pressed="false">CO₂</button>
+        <button data-sweep="temp" aria-pressed="false">溫度</button>
+        <button data-sweep="water" aria-pressed="false">水分</button>
+      </div>
+      <span class="hint" id="sweepHint"></span>
+    </div>
+    <canvas class="chart" id="chart" width="900" height="440" aria-label="光合速率隨所選變因變化的曲線圖"></canvas>
+    <p class="hint">黃點＝目前條件。曲線先陡升後趨平（飽和），代表該因子不再是限制因子——
+    再增加它也沒用，要改補真正卡住的那個。溫度曲線則有最適點，過高時酵素活性下降。</p>
+  </section>
+
+  <section class="card" style="margin-top:14px">
+    <h2>兩個階段，缺一不可</h2>
+    <div class="two">
+      <div class="mini"><b>☀️ 光反應（類囊體膜）</b>
+        <span>葉綠素吸收光能，分解水釋出 O₂，產生 ATP 與 NADPH。直接受光照強度影響；水不足時氣孔關閉，連帶擋住 CO₂。</span></div>
+      <div class="mini"><b>🌡️ 卡爾文循環（基質）</b>
+        <span>用 ATP/NADPH 把 CO₂ 固定成糖。由 Rubisco 等酵素催化，因此受 CO₂ 濃度與溫度（酵素最適溫度）影響最明顯。</span></div>
+    </div>
+    <h3>限制因子定律</h3>
+    <p class="hint" style="font-size:.9rem;color:var(--ink)">Blackman（1905）：速率由「最不足」的那個因子決定。
+    本模型提供兩種算法——「最小因子」嚴格取四個因子響應的最小值；
+    「平滑共限制」用 soft-min 讓多個因子同時部分限制（較接近真實植物）。兩者都只是簡化。</p>
+  </section>
+</div>
+
+<div>
+  <section class="card">
+    <h2>環境條件</h2>
+    <div class="ctl">
+      <label for="light">☀️ 光照強度 <output id="lightOut"></output></label>
+      <input type="range" id="light" min="0" max="2000" step="10" value="800">
+      <div class="hint">PPFD，µmol 光子/m²/s。陰天約 100–300，晴天正午可達 1800+。</div>
+    </div>
+    <div class="ctl">
+      <label for="co2">💨 CO₂ 濃度 <output id="co2Out"></output></label>
+      <input type="range" id="co2" min="0" max="1500" step="10" value="420">
+      <div class="hint">大氣約 420 ppm；溫室常增至 800–1000 ppm。約 50 ppm 以下為補償點，淨吸收趨近零。</div>
+    </div>
+    <div class="ctl">
+      <label for="temp">🌡️ 溫度 <output id="tempOut"></output></label>
+      <input type="range" id="temp" min="0" max="45" step="0.5" value="25">
+      <div class="hint">酵素最適溫度約 25 °C（本模型設定）；過熱時活性快速下降，呼吸卻持續上升。</div>
+    </div>
+    <div class="ctl">
+      <label for="water">💧 土壤水分 <output id="waterOut"></output></label>
+      <input type="range" id="water" min="0" max="100" step="1" value="70">
+      <div class="hint">相對含水量 %。缺水→氣孔關閉→CO₂ 進不來（模型以水分因子近似）。</div>
+    </div>
+
+    <h3>限制因子算法</h3>
+    <div class="seg" id="modeSeg" role="group" aria-label="限制因子算法">
+      <button data-mode="smooth" aria-pressed="true">平滑共限制（soft-min）</button>
+      <button data-mode="min" aria-pressed="false">最小因子（Blackman）</button>
+    </div>
+
+    <h3>各因子響應（0–100%）</h3>
+    <div id="factors"></div>
+    <p class="hint" id="limitNote" role="status"></p>
+
+    <h3>實驗預設</h3>
+    <div class="presets" id="presets"></div>
+
+    <h3>日週期模式</h3>
+    <div class="row">
+      <button class="btn" id="dayBtn" aria-pressed="false">▶ 啟動日週期</button>
+      <span class="hint">光照與溫度隨時刻自動變化</span>
+    </div>
+    <div class="ctl">
+      <label for="hour">時刻 <output id="hourOut">12:00</output></label>
+      <input type="range" id="hour" min="0" max="24" step="0.25" value="12" disabled>
+      <div class="hint">06:00 日出、18:00 日落（模型設定）；溫度落後光照約 2 小時，午後最熱。啟動後可拖曳時刻。</div>
+    </div>
+  </section>
+
+  <section class="card" style="margin-top:14px">
+    <h2>🧪 小測驗 <span class="hint" id="quizScore"></span></h2>
+    <div id="quiz"></div>
+  </section>
+</div>
+</div>
+
+<footer>
+  <p><strong>免責聲明：</strong>本頁為教學用途的簡化經驗模型：因子響應曲線（光飽和、CO₂ 補償點、
+  酵素最適溫度、水分因子）與 A<sub>max</sub>=35 µmol/m²/s 皆為示意參數，未依任何特定物種校準。
+  真實植物還受物種（C3/C4/CAM）、葉齡、營養、氣孔動態與光呼吸等影響；結果不可作為農業、溫室栽培或研究決策依據。</p>
+</footer>
+</div>
+
+<script>
+"use strict";
+/* ===== Simplified photosynthesis rate model (educational) =====
+   Each factor response f in [0,1]; gross = Amax * combine(factors);
+   net = gross - Rd(temperature). Combine = min (Blackman) or soft-min. */
+var PARAMS = {
+  Amax: 35,                 // µmol CO2 / m2 / s,示意上限
+  lightK: 300,              // 光飽和半值 PPFD
+  co2Compensation: 50,      // ppm
+  co2K: 250,
+  tempOpt: 25, tempWidthLow: 15, tempWidthHigh: 11,
+  waterFull: 70,            // % 以上水分因子 = 1
+  softMinP: 4,
+  sunrise: 6, sunset: 18, dayLightMax: 1800
+};
+var FACTOR_META = {
+  light: { label: "光照", icon: "☀️", color: "#ffd94d", unit: "µmol/m²/s", min: 0, max: 2000 },
+  co2:   { label: "CO₂",  icon: "💨", color: "#5ec8e6", unit: "ppm",        min: 0, max: 1500 },
+  temp:  { label: "溫度", icon: "🌡️", color: "#ff9e5e", unit: "°C",         min: 0, max: 45 },
+  water: { label: "水分", icon: "💧", color: "#4ade80", unit: "%",          min: 0, max: 100 }
+};
+var FACTOR_KEYS = ["light", "co2", "temp", "water"];
+
+function clampEnv(env){
+  var out = {};
+  FACTOR_KEYS.forEach(function(k){
+    var v = Number(env && env[k]);
+    if (!isFinite(v)) v = 0;
+    out[k] = Math.max(FACTOR_META[k].min, Math.min(FACTOR_META[k].max, v));
+  });
+  return out;
+}
+function factorResponses(env){
+  var e = clampEnv(env);
+  var fLight = e.light / (e.light + PARAMS.lightK);
+  var c = Math.max(0, e.co2 - PARAMS.co2Compensation);
+  var fCO2 = c / (c + PARAMS.co2K);
+  var dT = e.temp - PARAMS.tempOpt;
+  var w = dT <= 0 ? PARAMS.tempWidthLow : PARAMS.tempWidthHigh;
+  var fTemp = Math.exp(-(dT / w) * (dT / w));
+  var fWater = Math.min(1, Math.pow(e.water / PARAMS.waterFull, 0.7));
+  return { light: fLight, co2: fCO2, temp: fTemp, water: fWater };
+}
+function softMin(vals, p){
+  p = p || PARAMS.softMinP;
+  for (var i = 0; i < vals.length; i++) if (vals[i] <= 0) return 0;
+  var sum = 0;
+  vals.forEach(function(v){ sum += Math.pow(v, -p); });
+  return Math.pow(sum, -1 / p);
+}
+function respiration(temp){ // Rd, Q10 ≈ 2, capped
+  return Math.min(4, 1.2 * Math.pow(2, (temp - 25) / 10));
+}
+function computeRate(env, mode){
+  var e = clampEnv(env);
+  var f = factorResponses(e);
+  var vals = FACTOR_KEYS.map(function(k){ return f[k]; });
+  var combined = mode === "min" ? Math.min.apply(null, vals) : softMin(vals);
+  var gross = PARAMS.Amax * combined;
+  var rd = respiration(e.temp);
+  var limiting = FACTOR_KEYS[0];
+  FACTOR_KEYS.forEach(function(k){ if (f[k] < f[limiting]) limiting = k; });
+  return {
+    env: e, factors: f, combined: combined, gross: gross, respiration: rd,
+    net: gross - rd, limiting: limiting,
+    o2: gross,                              // 光合商 ≈ 1 的近似
+    glucosePerHour: gross * 0.108           // g/m²/h: µmolCO2→(1/6)葡萄糖
+  };
+}
+function sweep(varKey, env, mode, n){
+  n = n || 60;
+  var meta = FACTOR_META[varKey], pts = [];
+  for (var i = 0; i <= n; i++){
+    var v = meta.min + (meta.max - meta.min) * i / n;
+    var e = clampEnv(env); e[varKey] = v;
+    var r = computeRate(e, mode);
+    pts.push({ x: v, gross: r.gross, net: r.net });
+  }
+  return pts;
+}
+function dayCycle(hour){
+  var h = ((hour % 24) + 24) % 24;
+  var light = 0;
+  if (h > PARAMS.sunrise && h < PARAMS.sunset){
+    var s = Math.sin(Math.PI * (h - PARAMS.sunrise) / (PARAMS.sunset - PARAMS.sunrise));
+    light = PARAMS.dayLightMax * Math.pow(s, 1.2);
+  }
+  var temp = 22 + 7 * Math.sin(Math.PI * (h - 8) / 12); // 約 14:00 最熱、02:00 最冷
+  temp = Math.max(2, Math.min(40, temp));
+  return { hour: h, light: Math.round(light), temp: Math.round(temp * 2) / 2 };
+}
+
+var PRESETS = {
+  morning:  { label: "陰天清晨", desc: "弱光、涼爽", env: { light: 200, co2: 420, temp: 18, water: 70 } },
+  noon:     { label: "晴天正午", desc: "強光、溫暖", env: { light: 1800, co2: 420, temp: 30, water: 70 } },
+  greenhouse:{ label: "溫室增 CO₂", desc: "CO₂ 1000 ppm", env: { light: 1200, co2: 1000, temp: 25, water: 80 } },
+  drought:  { label: "高溫乾旱", desc: "35°C、嚴重缺水", env: { light: 1800, co2: 420, temp: 35, water: 10 } },
+  indoor:   { label: "室內弱光", desc: "窗邊植物", env: { light: 60, co2: 500, temp: 22, water: 60 } },
+  night:    { label: "夜晚", desc: "無光、只呼吸", env: { light: 0, co2: 420, temp: 20, water: 70 } }
+};
+var QUIZ = [
+  { q: "正午強光下速率不再上升，最可能的原因是？",
+    options: ["光照太強把葉綠素曬壞了", "CO₂ 或酵素活性成了限制因子（光飽和）", "植物需要休息"],
+    answer: 1, why: "光響應曲線趨平代表光不再是限制因子，此時補 CO₂ 或調整溫度才有效。" },
+  { q: "溫室把 CO₂ 從 420 提高到 1000 ppm，效果通常是？",
+    options: ["速率提高，但逐漸飽和", "速率無限上升", "完全沒影響"],
+    answer: 0, why: "CO₂ 響應也是飽和曲線：越接近上限，增加 CO₂ 的邊際效益越小。" },
+  { q: "溫度從 25 °C 升到 40 °C（光照、CO₂ 不變），淨光合速率會？",
+    options: ["上升，酵素越熱越快", "下降：酵素活性下降且呼吸上升", "不變"],
+    answer: 1, why: "超過最適溫度後酵素（尤其 Rubisco 相關反應）活性下降，呼吸卻持續增加，淨速率雙重受壓。" },
+  { q: "夜晚淨光合速率為負，代表什麼？",
+    options: ["植物在釋放 O₂", "呼吸作用消耗的 CO₂ 比光合固定的多（淨釋放 CO₂）", "模型壞了"],
+    answer: 1, why: "無光時總光合為 0，但呼吸仍進行，所以淨速率為負。" }
+];
+
+/* ===== state & UI ===== */
+var env = { light: 800, co2: 420, temp: 25, water: 70 };
+var mode = "smooth", sweepVar = "light";
+var dayMode = false, hour = 12, quizAnswered = {}, bubbleAcc = 0;
+function $(id){ return document.getElementById(id); }
+function fmt(x, d){ return (x < 0 ? "−" : "") + Math.abs(x).toFixed(d == null ? 1 : d); }
+function getState(){
+  var r = computeRate(env, mode);
+  return { env: clampEnv(env), mode: mode, sweepVar: sweepVar,
+           factors: r.factors, gross: r.gross, net: r.net,
+           respiration: r.respiration, limiting: r.limiting,
+           o2: r.o2, glucosePerHour: r.glucosePerHour,
+           dayMode: dayMode, hour: hour };
+}
+function bubbleRate(){ // 每秒氣泡數（視覺），正比於總光合速率
+  return computeRate(env, mode).gross * 0.55;
+}
+function spawnBubble(){
+  var scene = $("scene");
+  if (!scene || typeof document.createElement !== "function") return null;
+  if (scene.querySelectorAll(".bubble").length >= 40) return null;
+  var b = document.createElement("div");
+  b.className = "bubble";
+  var size = 8 + Math.random() * 16;
+  b.style.width = size + "px"; b.style.height = size + "px";
+  b.style.left = (30 + Math.random() * 45) + "%";
+  b.style.bottom = (25 + Math.random() * 30) + "%";
+  scene.appendChild(b);
+  if (typeof setTimeout === "function")
+    setTimeout(function(){ if (b.parentNode) b.parentNode.removeChild(b); }, 2700);
+  return b;
+}
+function spawnBubbles(n){
+  var made = 0;
+  for (var i = 0; i < n; i++) if (spawnBubble()) made++;
+  return made;
+}
+
+function renderFactors(r){
+  var box = $("factors");
+  if (!box) return;
+  box.innerHTML = "";
+  FACTOR_KEYS.forEach(function(k){
+    var meta = FACTOR_META[k], pct = Math.round(r.factors[k] * 100);
+    var div = document.createElement("div");
+    div.className = "factor" + (r.limiting === k ? " limiting" : "");
+    div.setAttribute("data-factor", k);
+    div.innerHTML =
+      '<div class="flab"><span>' + meta.icon + " " + meta.label +
+      (r.limiting === k ? '<span class="tag">⚠ 限制因子</span>' : "") +
+      '</span><span>' + pct + '%</span></div>' +
+      '<div class="bar"><div class="fill" style="width:' + pct + '%;background:' + meta.color + '"></div></div>';
+    box.appendChild(div);
+  });
+  var lm = FACTOR_META[r.limiting];
+  $("limitNote").textContent = r.gross <= 0.01
+    ? "目前總光合幾乎為零（" + lm.label + "因子為 0）——先補上它，其他條件再好也沒用。"
+    : "目前最卡的是「" + lm.label + "」（響應 " + Math.round(r.factors[r.limiting] * 100) +
+      "%）。想提高速率，先改善它；只加強其他因子效果有限。";
+}
+function drawChart(r){
+  var canvas = $("chart");
+  if (!canvas || !canvas.getContext) return;
+  var ctx = canvas.getContext("2d");
+  if (!ctx) return;
+  var W = canvas.width, H = canvas.height, padL = 70, padR = 18, padT = 18, padB = 44;
+  var meta = FACTOR_META[sweepVar];
+  var pts = sweep(sweepVar, env, mode, 80);
+  var yMax = Math.max(10, Math.ceil(Math.max.apply(null, pts.map(function(p){ return p.gross; })) / 5) * 5);
+  var yMin = Math.min(0, Math.floor(Math.min.apply(null, pts.map(function(p){ return p.net; }))));
+  function X(v){ return padL + (v - meta.min) / (meta.max - meta.min) * (W - padL - padR); }
+  function Y(v){ return padT + (yMax - v) / (yMax - yMin) * (H - padT - padB); }
+  ctx.clearRect(0, 0, W, H);
+  ctx.font = "20px system-ui,sans-serif"; ctx.fillStyle = "#a7c4ae"; ctx.strokeStyle = "#2c4a34";
+  [yMin, 0, yMax / 2, yMax].forEach(function(v){
+    ctx.beginPath(); ctx.moveTo(padL, Y(v)); ctx.lineTo(W - padR, Y(v)); ctx.stroke();
+    ctx.textAlign = "right"; ctx.fillText(String(Math.round(v)), padL - 8, Y(v) + 7);
+  });
+  ctx.textAlign = "center";
+  for (var i = 0; i <= 4; i++){
+    var xv = meta.min + (meta.max - meta.min) * i / 4;
+    ctx.fillText(String(Math.round(xv)), X(xv), H - 14);
+  }
+  ctx.textAlign = "left";
+  ctx.fillText(meta.label + "（" + meta.unit + "）", padL, padT + 4);
+  function line(key, color, width){
+    ctx.strokeStyle = color; ctx.lineWidth = width; ctx.beginPath();
+    pts.forEach(function(p, idx){
+      var x = X(p.x), y = Y(p[key]);
+      if (idx === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+    });
+    ctx.stroke();
+  }
+  line("gross", "#4ade80", 3.5);
+  line("net", "#5ec8e6", 2.5);
+  ctx.fillStyle = "#4ade80"; ctx.textAlign = "right";
+  ctx.fillText("總光合", W - padR - 70, padT + 22);
+  ctx.fillStyle = "#5ec8e6";
+  ctx.fillText("淨光合", W - padR - 70, padT + 48);
+  var cx = X(env[sweepVar]);
+  ctx.strokeStyle = "#ffd94d"; ctx.setLineDash([6, 6]); ctx.lineWidth = 1.6;
+  ctx.beginPath(); ctx.moveTo(cx, padT); ctx.lineTo(cx, H - padB); ctx.stroke();
+  ctx.setLineDash([]);
+  ctx.fillStyle = "#ffd94d";
+  ctx.beginPath(); ctx.arc(cx, Y(r.gross), 8, 0, Math.PI * 2); ctx.fill();
+  if (sweepVar === "temp"){
+    ctx.fillStyle = "#ffb020"; ctx.textAlign = "center";
+    ctx.fillText("最適 ≈25°C", X(PARAMS.tempOpt), padT + 22);
+  }
+}
+function renderScene(r){
+  var frac = env.light / 2000;
+  if ($("rays")) $("rays").setAttribute("opacity", String(0.08 + 0.85 * frac));
+  if ($("sun")) $("sun").setAttribute("opacity", String(0.25 + 0.75 * frac));
+  if ($("skyTop")) $("skyTop").setAttribute("stop-color",
+    dayMode && (hour < 6.5 || hour > 17.5) ? "#1b2a4a" : (frac < 0.15 ? "#8fa8b8" : "#7ec8f2"));
+  if ($("skyBot")) $("skyBot").setAttribute("stop-color",
+    dayMode && (hour < 6.5 || hour > 17.5) ? "#2c3e57" : "#dff3e2");
+  if ($("bubbleTag")) $("bubbleTag").textContent =
+    "O₂ 氣泡 ≈ " + bubbleRate().toFixed(1) + " 顆/秒（∝ 總光合 " + fmt(r.gross) + "）";
+  var hh = Math.floor(hour), mm = Math.floor((hour - hh) * 60);
+  var clock = (hh < 10 ? "0" : "") + hh + ":" + (mm < 10 ? "0" : "") + mm;
+  if ($("clockTag")){ $("clockTag").hidden = !dayMode; $("clockTag").textContent = "🕐 " + clock; }
+  if ($("hourOut")) $("hourOut").textContent = clock;
+}
+function render(){
+  var r = computeRate(env, mode);
+  if ($("stNet")) $("stNet").textContent = fmt(r.net);
+  if ($("stGross")) $("stGross").textContent = fmt(r.gross);
+  if ($("stLimit")) $("stLimit").textContent =
+    FACTOR_META[r.limiting].icon + " " + FACTOR_META[r.limiting].label;
+  if ($("stO2")) $("stO2").textContent = fmt(r.o2);
+  if ($("stGlu")) $("stGlu").textContent = fmt(r.glucosePerHour, 2);
+  FACTOR_KEYS.forEach(function(k){
+    var slider = $(k), out = $(k + "Out");
+    if (slider && Number(slider.value) !== env[k]) slider.value = env[k];
+    if (out) out.textContent = env[k] + " " + FACTOR_META[k].unit;
+  });
+  if ($("sweepHint")) $("sweepHint").textContent =
+    "目前" + FACTOR_META[sweepVar].label + " = " + env[sweepVar] + " " + FACTOR_META[sweepVar].unit;
+  renderFactors(r);
+  drawChart(r);
+  renderScene(r);
+  return r;
+}
+function setEnv(partial){
+  var next = clampEnv(Object.assign({}, env, partial || {}));
+  env = next;
+  render();
+  return getState();
+}
+function setMode(m){
+  mode = m === "min" ? "min" : "smooth";
+  var btns = document.querySelectorAll("#modeSeg button");
+  for (var i = 0; i < btns.length; i++)
+    btns[i].setAttribute("aria-pressed", String(btns[i].getAttribute("data-mode") === mode));
+  render();
+  return mode;
+}
+function setSweepVar(k){
+  if (FACTOR_KEYS.indexOf(k) < 0) return sweepVar;
+  sweepVar = k;
+  var btns = document.querySelectorAll("#sweepSeg button");
+  for (var i = 0; i < btns.length; i++)
+    btns[i].setAttribute("aria-pressed", String(btns[i].getAttribute("data-sweep") === sweepVar));
+  render();
+  return sweepVar;
+}
+function applyPreset(name){
+  var p = PRESETS[name];
+  if (!p) return null;
+  setDayMode(false);
+  setEnv(p.env);
+  var btns = document.querySelectorAll("#presets button");
+  for (var i = 0; i < btns.length; i++)
+    btns[i].setAttribute("aria-pressed", String(btns[i].getAttribute("data-preset") === name));
+  return p;
+}
+function setHour(h){
+  hour = ((Number(h) % 24) + 24) % 24;
+  var dc = dayCycle(hour);
+  if ($("hour")) $("hour").value = hour;
+  setEnv({ light: dc.light, temp: dc.temp });
+  return dc;
+}
+function setDayMode(on){
+  dayMode = !!on;
+  if ($("dayBtn")){
+    $("dayBtn").setAttribute("aria-pressed", String(dayMode));
+    $("dayBtn").textContent = dayMode ? "⏸ 停止日週期" : "▶ 啟動日週期";
+  }
+  if ($("hour")) $("hour").disabled = !dayMode;
+  if ($("light")) $("light").disabled = dayMode;
+  if ($("temp")) $("temp").disabled = dayMode;
+  if (dayMode) setHour(hour); else render();
+  return dayMode;
+}
+function answerQuiz(qi, oi){
+  var q = QUIZ[qi];
+  if (!q || oi < 0 || oi >= q.options.length) return null;
+  var correct = oi === q.answer;
+  quizAnswered[qi] = correct;
+  var box = document.querySelectorAll(".quizQ")[qi];
+  if (box){
+    var btns = box.querySelectorAll(".opts button");
+    for (var i = 0; i < btns.length; i++){
+      btns[i].classList.toggle("correct", i === q.answer);
+      btns[i].classList.toggle("wrong", i === oi && !correct);
+    }
+    var fb = box.querySelector(".feedback");
+    if (fb) fb.textContent = (correct ? "✅ 答對了！" : "❌ 再想想。") + q.why;
+  }
+  var done = Object.keys(quizAnswered).length;
+  var score = Object.keys(quizAnswered).filter(function(k){ return quizAnswered[k]; }).length;
+  if ($("quizScore")) $("quizScore").textContent =
+    "已答 " + done + "/" + QUIZ.length + "，答對 " + score + " 題";
+  return { correct: correct, score: score, done: done };
+}
+
+/* ===== build dynamic UI & wiring ===== */
+function buildPresets(){
+  var box = $("presets");
+  Object.keys(PRESETS).forEach(function(name){
+    var p = PRESETS[name];
+    var b = document.createElement("button");
+    b.className = "btn"; b.setAttribute("data-preset", name);
+    b.setAttribute("aria-pressed", "false");
+    b.innerHTML = p.label + "<small>" + p.desc + "</small>";
+    b.addEventListener("click", function(){ applyPreset(name); });
+    box.appendChild(b);
+  });
+}
+function buildQuiz(){
+  var box = $("quiz");
+  QUIZ.forEach(function(q, qi){
+    var div = document.createElement("div");
+    div.className = "quizQ";
+    var p = document.createElement("p");
+    p.textContent = (qi + 1) + ". " + q.q;
+    div.appendChild(p);
+    var opts = document.createElement("div");
+    opts.className = "opts";
+    q.options.forEach(function(text, oi){
+      var b = document.createElement("button");
+      b.className = "btn"; b.textContent = text;
+      b.addEventListener("click", function(){ answerQuiz(qi, oi); });
+      opts.appendChild(b);
+    });
+    div.appendChild(opts);
+    var fb = document.createElement("div");
+    fb.className = "feedback"; fb.setAttribute("role", "status");
+    div.appendChild(fb);
+    box.appendChild(div);
+  });
+}
+function wire(){
+  FACTOR_KEYS.forEach(function(k){
+    $(k).addEventListener("input", function(e){
+      var partial = {}; partial[k] = parseFloat(e.target.value);
+      setEnv(partial);
+    });
+  });
+  var modeBtns = document.querySelectorAll("#modeSeg button");
+  for (var i = 0; i < modeBtns.length; i++)
+    modeBtns[i].addEventListener("click", function(){ setMode(this.getAttribute("data-mode")); });
+  var sweepBtns = document.querySelectorAll("#sweepSeg button");
+  for (var j = 0; j < sweepBtns.length; j++)
+    sweepBtns[j].addEventListener("click", function(){ setSweepVar(this.getAttribute("data-sweep")); });
+  $("dayBtn").addEventListener("click", function(){ setDayMode(!dayMode); });
+  $("hour").addEventListener("input", function(e){ setHour(parseFloat(e.target.value)); });
+}
+buildPresets(); buildQuiz(); wire(); render();
+
+/* animation: bubbles + day cycle (guarded for headless/jsdom) */
+if (typeof requestAnimationFrame === "function"){
+  var last = null;
+  var loop = function(ts){
+    if (last !== null){
+      var dt = Math.min(100, ts - last) / 1000;
+      bubbleAcc += bubbleRate() * dt;
+      while (bubbleAcc >= 1){ bubbleAcc -= 1; spawnBubble(); }
+      if (dayMode) setHour(hour + dt * 0.25); // 1 秒 = 15 分鐘
+    }
+    last = ts;
+    requestAnimationFrame(loop);
+  };
+  requestAnimationFrame(loop);
+}
+
+window.__app = {
+  PARAMS: PARAMS, FACTOR_META: FACTOR_META, PRESETS: PRESETS, QUIZ: QUIZ,
+  clampEnv: clampEnv, factorResponses: factorResponses, softMin: softMin,
+  respiration: respiration, computeRate: computeRate, sweep: sweep,
+  dayCycle: dayCycle, bubbleRate: bubbleRate,
+  spawnBubble: spawnBubble, spawnBubbles: spawnBubbles,
+  setEnv: setEnv, setMode: setMode, setSweepVar: setSweepVar,
+  applyPreset: applyPreset, setDayMode: setDayMode, setHour: setHour,
+  answerQuiz: answerQuiz, getState: getState, render: render
+};
+</script>
+</body>
+</html>
